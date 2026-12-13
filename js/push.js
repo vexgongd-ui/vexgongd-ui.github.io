@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const D = (window.DIH = window.DIH || {});
-  const SERVER = ''; // your DIH server, e.g. 'https://dih.yourname.workers.dev'
+  const SERVER = String(window.DIH_SERVER || '').replace(/\/$/, ''); // set in js/config.js
   const mail = !!SERVER && !!(window.crypto && crypto.subtle);
   const ok = mail && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -20,7 +20,11 @@
     const ts = Date.now(), { code, keys } = s.me;
     const a = { id: code, pub: keys.pub, ts, sig: await sign(keys.priv, code + '|' + ts + '|' + route) };
     const r = await fetch(SERVER + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, a }) });
-    if (!r.ok) throw new Error('Server error ' + r.status);
+    if (!r.ok) {
+      let m = 'Server error ' + r.status;
+      try { m = (await r.json()).error || m; } catch { /* no details */ }
+      const e = new Error(m); e.status = r.status; throw e;
+    }
     return r.json();
   };
 
@@ -81,5 +85,5 @@
     ? tx('inbox', 'readwrite', st => { const r = st.getAll(); st.clear(); return r; }).then(a => a || []).catch(() => [])
     : Promise.resolve([]));
 
-  D.push = { ok, mail, enable, put, pull, sync, drain };
+  D.push = { ok, mail, enable, put, pull, sync, drain, call };
 })();

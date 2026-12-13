@@ -42,8 +42,9 @@
       setErr('');
       if (s === 1 && f.name.trim().length < 2) return setErr('Use at least 2 characters.');
       if (s === 3) {
-        if (f.user && !/^\w{3,20}$/.test(f.user)) return setErr('Usernames are 3–20 letters, numbers or _.');
-        return finish({ ...f, name: f.name.trim(), in: true });
+        const u = f.user.trim().toLowerCase();
+        if (!/^[a-z0-9_]{3,20}$/.test(u)) return setErr('Pick a username: 3–20 letters, numbers or _.');
+        return finish({ ...f, user: u, name: f.name.trim(), in: true });
       }
       setS(s + 1);
     };
@@ -60,7 +61,7 @@
             s === 1 && h('input', { autoFocus: true, placeholder: 'Display name', maxLength: '30', value: f.name, onChange: e => setF({ ...f, name: e.target.value }) }),
             s === 2 && h(Pick, { toast, onPick: pic => setF({ ...f, pic }) },
               h(Av, { x: { name: f.name, pic: f.pic } }), 'Choose a profile picture (optional)'),
-            s === 3 && h('input', { autoFocus: true, placeholder: 'Username (optional)', value: f.user, onChange: e => setF({ ...f, user: e.target.value }) }),
+            s === 3 && h('input', { autoFocus: true, placeholder: 'Choose a unique username', autoCapitalize: 'none', autoCorrect: 'off', value: f.user, onChange: e => setF({ ...f, user: e.target.value.replace(/[^A-Za-z0-9_]/g, '').slice(0, 20) }) }),
             h('button', { className: 'p' }, busy ? 'Creating…' : s === 3 ? 'Create profile' : 'Continue'),
             h('button', { type: 'button', onClick: () => setS(s - 1) }, 'Back')),
       err && h('p', { role: 'alert', style: { color: '#e5566d' } }, err));
@@ -103,6 +104,7 @@
     const direct = useDirect(db, up, ref, openRef, toast, incoming);
     const dr = useRef();
     dr.current = direct;
+    const social = D.useSocial(db, up, ref, toast);
 
     /* background notifications: subscribe this device, let the service worker read pushes, pick up what arrived while closed */
     const enablePush = async () => {
@@ -266,7 +268,8 @@
                       h('span', { className: 'mu grow' }, f.user ? '@' + f.user : f.id),
                       h('button', { onClick: () => friend(f.id, { blocked: !f.blocked }) }, f.blocked ? 'Unblock' : 'Block'),
                       h(Sure, { onYes: () => up(d => ({ ...d, friends: d.friends.filter(x => x.id !== f.id) })) }, 'Remove')))),
-                  h('b', null, 'Add a friend'),
+                  h(D.SocialBox, { social }),
+                  h('b', null, 'Add a friend with an invite code'),
                   h('p', { className: 'mu' },
                     !secure ? 'Encryption is unavailable here. Open DIH over HTTPS or on localhost.'
                       : direct.live ? 'Connected. Friends can reach you while DIH is open.'
@@ -310,7 +313,7 @@
 
                 sec === 'account' && h(React.Fragment, null,
                   h('input', { 'aria-label': 'Display name', value: me.name, onChange: e => mine({ name: e.target.value || ' ' }) }),
-                  h('input', { placeholder: 'Username', value: me.user, onChange: e => mine({ user: e.target.value.replace(/\W/g, '') }) }),
+                  h(D.UserField, { me, social }),
                   h('p', { className: 'mu' }, 'Your ID: ', me.code || 'creating…')),
 
                 sec === 'privacy' && h(React.Fragment, null,
@@ -362,7 +365,7 @@
       h(Seg, {
         Tag: 'nav', cls: 'nav g', v: tab, on: nav,
         items: [['chats', 'Chats', 'MessageCircle'], ['friends', 'Friends', 'Users'], ['settings', 'Settings', 'Settings']]
-          .map(([k, l, n]) => [k, h(React.Fragment, null, h(I, { n }), l)]),
+          .map(([k, l, n]) => [k, h(React.Fragment, null, h(I, { n }), l, k === 'friends' && social.reqs.length > 0 && h('span', { className: 'p', style: { borderRadius: 10, padding: '0 6px', marginLeft: 4 } }, social.reqs.length))]),
       }),
       note && h('div', { className: 'toast g', role: 'status' }, note));
   }
