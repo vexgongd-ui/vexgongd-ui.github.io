@@ -26,6 +26,7 @@ jobs:
           npm install @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7
           npx cap init DIH io.github.vexgongd.dih --web-dir www
           npx cap add android
+          cp ../android-src/MainActivity.java android/app/src/main/java/io/github/vexgongd/dih/MainActivity.java
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|&<uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />|' $M
           grep RECORD_AUDIO $M

@@ -16,7 +16,7 @@
     const [text, setText] = useState(''), [sel, setSel] = useState(null), [reply, setReply] = useState(null), [edit, setEdit] = useState(null);
     const [tray, setTray] = useState(''), [info, setInfo] = useState(), [q, setQ] = useState('');
     const [gq, setGq] = useState(''), [gifs, setGifs] = useState([]), [kd, setKd] = useState('');
-    const [ts, setTs] = useState(null), [busy, setBusy] = useState(null);
+    const [more, setMore] = useState(60), [ts, setTs] = useState(null), [busy, setBusy] = useState(null);
     const end = useRef(), ab = useRef();
 
     const gk = db.set.gkey || '';
@@ -155,8 +155,9 @@
         : h('div', { key: 'msgs', className: 'scroll cbg ' + (info === false ? 'fromL' : ''), style: c.th && TH[c.th] ? tvars(TH[c.th]) : undefined, 'aria-live': 'polite' },
             !c.msgs.length && h('p', { className: 'center mu' }, 'No messages yet. Say hello.'),
             h('p', { className: 'mu', style: { textAlign: 'center' } }, 'Direct and encrypted. Both of you need DIH open.'),
-            c.msgs.map((m, i) => h(React.Fragment, { key: m.id },
-              new Date(m.t).toDateString() !== new Date((c.msgs[i - 1] && c.msgs[i - 1].t) || 0).toDateString() &&
+            c.msgs.length > more && h('button', { onClick: () => setMore(more + 60) }, 'Show older messages'),
+            c.msgs.slice(-more).map((m, i, a) => h(React.Fragment, { key: m.id },
+              new Date(m.t).toDateString() !== new Date((a[i - 1] && a[i - 1].t) || 0).toDateString() &&
                 h('p', { className: 'mu', style: { textAlign: 'center' } }, new Date(m.t).toDateString()),
               h('div', {
                 className: 'msg ' + (m.type === 'draw' ? 'dr ' : 'g ') + (m.from === 'me' ? 'me' : ''),

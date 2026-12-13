@@ -60,3 +60,6 @@ form.row{position:relative}.recbar{position:absolute;left:0;right:66px;top:0;bot
 .mic{touch-action:none;-webkit-touch-callout:none}.mic.live{transform:scale(1.25)}.lockhint{position:absolute;right:6px;bottom:78px;padding:12px 10px;text-align:center;z-index:4}
 .wave{display:flex;align-items:center;gap:2px;height:28px}.wave i{width:3px;border-radius:2px;background:currentColor;flex:none}.voice{gap:6px}.voice button{min-width:38px;min-height:38px}.voice audio{display:none}
 .callui{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#12142a;color:#fff}.callui .av{width:120px;height:120px;font-size:48px}
+.voice{width:min(250px,62vw);gap:4px}.voice .wave{flex:1;min-width:0;overflow:hidden;gap:1px}.voice .wave i{flex:1;width:auto}.voice small{white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}.voice button{flex:none;min-width:34px;padding:0}
+/* lighter drawing for slower phones */
+.g,.pane.g,.center.g{box-shadow:0 1px 4px rgba(25,20,70,.18)}.nav.g,.toast.g{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}.msg{animation:none}.shell>.pane{will-change:auto}

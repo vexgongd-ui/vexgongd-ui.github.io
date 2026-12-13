@@ -120,7 +120,8 @@
         if (d.k === 'call') net.current.onCall && net.current.onCall(f, d);
 
         if (d.k === 'hi') {
-          change(f.id, { name: String(d.name).slice(0, 30), online: true });
+          const pic = typeof d.pic === 'string' && d.pic.length < 1e6 && /^data:image\/(jpeg|png|gif|webp);base64,/.test(d.pic) ? d.pic : '';
+          change(f.id, { name: String(d.name).slice(0, 30), online: true, ...('pic' in d ? { pic } : {}) });
           const chat = dm(f.id);
           if (chat) chat.msgs.filter(m => m.from === 'me' && m.status === 'waiting').forEach(m => send(f, m));
           const queued = f.outbox || [];
@@ -194,7 +195,7 @@
           const f = pal(c.peer);
           if (!f) return c.close();
           conns[c.peer] = c;
-          post(f, { k: 'hi', name: ref.current.me.name });
+          post(f, { k: 'hi', name: ref.current.me.name, pic: ref.current.me.pic || '' });
         });
         c.on('iceStateChanged', st => st === 'failed' && c.close());
         c.on('data', x => receive(c.peer, x));
@@ -256,11 +257,11 @@
       const t = setTimeout(() => {
         Object.keys(net.current.conns || {}).forEach(id => {
           const f = pal(id);
-          if (f) post(f, { k: 'hi', name: ref.current.me.name });
+          if (f) post(f, { k: 'hi', name: ref.current.me.name, pic: ref.current.me.pic || '' });
         });
       }, 800);
       return () => clearTimeout(t);
-    }, [me && me.name]);
+    }, [me && me.name, me && me.pic]);
 
     return { live, send, ctl, feed: receive, post, onCall: fn => { net.current.onCall = fn; } };
   }
