@@ -1,0 +1,44 @@
+name: APK
+on:
+  push:
+    branches: [apk-build]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build APK
+        run: |
+          mkdir -p app/www
+          cp -r index.html manifest.webmanifest sw.js css js assets app/www/
+          cd app
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7
+          npx cap init DIH io.github.vexgongd.dih --web-dir www
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|&<uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />|' $M
+          grep RECORD_AUDIO $M
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in $RES/mipmap-*; do
+            cp ../assets/icon-512.png $d/ic_launcher.png
+            cp ../assets/icon-512.png $d/ic_launcher_round.png
+          done
+          cd android
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/DIH.apk"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" DIH.apk --target "$GITHUB_SHA" --title "DIH 1.0.$GITHUB_RUN_NUMBER" --notes "Android test build (debug-signed)."
