@@ -103,6 +103,7 @@
     const direct = useDirect(db, up, ref, openRef, toast, incoming);
     const dr = useRef();
     dr.current = direct;
+    const calls = D.useCall(direct, toast);
 
     /* background notifications: subscribe this device, let the service worker read pushes, pick up what arrived while closed */
     const enablePush = async () => {
@@ -356,7 +357,7 @@
                   h('div', { className: 'brand big', role: 'img', 'aria-label': 'DIH logo' }),
                   h('p', { className: 'mu' }, 'DIH, Beta. A private messenger built with React and Lucide. Messages between friends are end-to-end encrypted and sent directly between devices. Data saved on this device, including your private key, is not encrypted.')))
             : cur
-              ? h(Chat, { key: cur.id, c: cur, db, up, send, editMsg, react, markRead, back: () => setOpen(null), toast })
+              ? h(Chat, { key: cur.id, c: cur, db, up, send, editMsg, react, markRead, call: calls.start, back: () => setOpen(null), toast })
               : h('div', { className: 'center' }, h('div', { className: 'brand big' }), h('p', { className: 'mu' }, 'Pick a conversation to start chatting.')))),
 
       h(Seg, {
@@ -364,6 +365,7 @@
         items: [['chats', 'Chats', 'MessageCircle'], ['friends', 'Friends', 'Users'], ['settings', 'Settings', 'Settings']]
           .map(([k, l, n]) => [k, h(React.Fragment, null, h(I, { n }), l)]),
       }),
+      calls.ui,
       note && h('div', { className: 'toast g', role: 'status' }, note));
   }
 

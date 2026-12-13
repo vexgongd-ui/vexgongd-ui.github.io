@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const D = (window.DIH = window.DIH || {});
-  const SERVER = ''; // your DIH server, e.g. 'https://dih.yourname.workers.dev'
+  const SERVER = D.config.server;
   const mail = !!SERVER && !!(window.crypto && crypto.subtle);
   const ok = mail && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -81,5 +81,6 @@
     ? tx('inbox', 'readwrite', st => { const r = st.getAll(); st.clear(); return r; }).then(a => a || []).catch(() => [])
     : Promise.resolve([]));
 
-  D.push = { ok, mail, enable, put, pull, sync, drain };
+  const ice = s => call(s, '/ice', {});
+  D.push = { ice, ok, mail, enable, put, pull, sync, drain };
 })();

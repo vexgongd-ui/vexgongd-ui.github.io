@@ -12,12 +12,12 @@
   const ticks = (m, receipts) =>
     m.status === 'waiting' ? 'Waiting' : m.status === 'read' && receipts ? 'Read' : m.status === 'sent' ? '✓' : '✓✓';
 
-  function Chat({ c, db, up, send, editMsg, react, markRead, back, toast }) {
+  function Chat({ c, db, up, send, editMsg, react, markRead, back, toast, call }) {
     const [text, setText] = useState(''), [sel, setSel] = useState(null), [reply, setReply] = useState(null), [edit, setEdit] = useState(null);
     const [tray, setTray] = useState(''), [info, setInfo] = useState(), [q, setQ] = useState('');
     const [gq, setGq] = useState(''), [gifs, setGifs] = useState([]), [kd, setKd] = useState('');
-    const [rec, setRec] = useState(null), [ts, setTs] = useState(null), [busy, setBusy] = useState(null);
-    const end = useRef(), mr = useRef(), ab = useRef();
+    const [more, setMore] = useState(60), [ts, setTs] = useState(null), [busy, setBusy] = useState(null);
+    const end = useRef(), ab = useRef();
 
     const gk = db.set.gkey || '';
     const saveKey = v => up(d => ({ ...d, set: { ...d.set, gkey: v } }));
@@ -41,11 +41,6 @@
     // Stop a recording or a compression that is still running if the chat is closed.
     useEffect(() => () => {
       if (ab.current) ab.current.abort();
-      if (mr.current && mr.current.state === 'recording') {
-        mr.current.onstop = null;
-        mr.current.stop();
-        mr.current.stream.getTracks().forEach(t => t.stop());
-      }
     }, []);
 
     useEffect(() => {
@@ -113,34 +108,13 @@
       out(body, 'gif');
     };
 
-    const voice = async () => {
-      if (rec) return mr.current.stop();
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const r = new MediaRecorder(s), parts = [], start = Date.now();
-        mr.current = r;
-        r.ondataavailable = e => parts.push(e.data);
-        r.onstop = () => {
-          s.getTracks().forEach(t => t.stop());
-          setRec(null);
-          const fr = new FileReader();
-          fr.onload = () => out(fr.result, 'voice:' + Math.round((Date.now() - start) / 1000));
-          fr.readAsDataURL(new Blob(parts, { type: r.mimeType }));
-        };
-        r.start();
-        setRec(start);
-      } catch {
-        toast('Voice messages need microphone access.');
-      }
-    };
-
     const view = m =>
       isMedia(m)
         ? h(Media, { m, onReady: stick })
         : m.type === 'sticker'
           ? h('span', { style: { fontSize: 56 } }, m.body)
           : m.type.startsWith('voice')
-            ? h(React.Fragment, null, h('audio', { controls: true, src: m.body }), h('div', null, m.type.split(':')[1], 's voice message'))
+            ? h(D.Voice, { m })
             : m.body;
 
     const found = c.msgs.filter(m => !q || (m.type === 'text' && m.body.toLowerCase().includes(q.toLowerCase())));
@@ -154,6 +128,7 @@
         h('button', { className: 'grow', style: { display: 'block', textAlign: 'left' }, onClick: () => setInfo(!info) },
           h('b', null, who.name),
           h('div', { className: 'mu cut' }, status)),
+        f && !blocked && h(B, { n: 'Phone', label: 'Voice call', onClick: () => call(f) }),
         h(B, { n: 'EllipsisVertical', label: 'Conversation info', onClick: () => setInfo(!info) })),
 
       /* body: contact info or messages */
@@ -180,8 +155,9 @@
         : h('div', { key: 'msgs', className: 'scroll cbg ' + (info === false ? 'fromL' : ''), style: c.th && TH[c.th] ? tvars(TH[c.th]) : undefined, 'aria-live': 'polite' },
             !c.msgs.length && h('p', { className: 'center mu' }, 'No messages yet. Say hello.'),
             h('p', { className: 'mu', style: { textAlign: 'center' } }, 'Direct and encrypted. Both of you need DIH open.'),
-            c.msgs.map((m, i) => h(React.Fragment, { key: m.id },
-              new Date(m.t).toDateString() !== new Date((c.msgs[i - 1] && c.msgs[i - 1].t) || 0).toDateString() &&
+            c.msgs.length > more && h('button', { onClick: () => setMore(more + 60) }, 'Show older messages'),
+            c.msgs.slice(-more).map((m, i, a) => h(React.Fragment, { key: m.id },
+              new Date(m.t).toDateString() !== new Date((a[i - 1] && a[i - 1].t) || 0).toDateString() &&
                 h('p', { className: 'mu', style: { textAlign: 'center' } }, new Date(m.t).toDateString()),
               h('div', {
                 className: 'msg ' + (m.type === 'draw' ? 'dr ' : 'g ') + (m.from === 'me' ? 'me' : ''),
@@ -260,10 +236,10 @@
                 h(B, { type: 'button', n: 'Smile', label: 'Emoji and stickers', onClick: () => setTray(tray === 'emoji' ? '' : 'emoji') }),
                 h(B, { type: 'button', n: 'Pencil', label: 'Draw and send', style: { minWidth: 40 }, onClick: () => setTray('draw') }),
                 h('button', { type: 'button', style: { order: 6, fontWeight: 700, fontSize: 14 }, onClick: () => setTray(tray === 'gif' ? '' : 'gif') }, 'GIF'),
-                h('input', { className: 'grow', placeholder: rec ? 'Recording…' : 'Message', value: text, onChange: e => setText(e.target.value) })),
+                h('input', { className: 'grow', placeholder: 'Message', value: text, onChange: e => setText(e.target.value) })),
               text.trim()
                 ? h(B, { n: 'Send', label: 'Send', className: 'p round' })
-                : h(B, { type: 'button', n: rec ? 'Square' : 'Mic', label: rec ? 'Stop and send' : 'Record voice message', className: 'p round', onClick: voice })))));
+                : h(D.VoiceRec, { toast, onSend: (u, n) => out(u, 'voice:' + n) })))));
   }
 
   Object.assign(D, { Chat });

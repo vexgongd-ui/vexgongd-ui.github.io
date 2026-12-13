@@ -3,7 +3,7 @@
   "short_name": "DIH",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#101018",
   "theme_color": "#5b54e8",
   "icons": [
