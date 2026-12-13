@@ -1,0 +1,1 @@
+[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "io.github.vexgongd.dih", "sha256_cert_fingerprints": ["72:D4:1C:CD:AD:DC:A1:28:D1:71:02:1E:1E:B0:E6:57:1B:5C:DD:92:BA:7D:33:81:58:BE:5C:F3:C8:6E:AC:44"]}}]

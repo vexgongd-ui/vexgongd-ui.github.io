@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+  namespace 'io.github.vexgongd.dih'
+  compileSdk 35
+  defaultConfig {
+    applicationId 'io.github.vexgongd.dih'
+    minSdk 23
+    targetSdk 35
+    versionCode((System.getenv('RUN') ?: '1') as int)
+    versionName "1.0.${System.getenv('RUN') ?: '1'}"
+  }
+  signingConfigs { release {
+    storeFile file('../release.p12'); storeType 'pkcs12'; keyAlias 'dih'
+    storePassword System.getenv('KS_PASS'); keyPassword System.getenv('KS_PASS')
+  } }
+  buildTypes { release { signingConfig signingConfigs.release } }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }
