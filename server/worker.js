@@ -76,7 +76,7 @@ export default {
     const vk = b64u(cat(new Uint8Array([4]), unb(jwk.x), unb(jwk.y)));
     const path = new URL(req.url).pathname;
     if (path === '/key') return out({ key: vk });
-    if (req.method !== 'POST' || !['/put', '/get', '/ack', '/sub'].includes(path)) return out({ error: 'not found' }, 404);
+    if (req.method !== 'POST' || !['/put', '/get', '/ack', '/sub', '/ice'].includes(path)) return out({ error: 'not found' }, 404);
 
     let b;
     try { b = await req.json(); } catch { return out({ error: 'bad request' }, 400); }
@@ -87,6 +87,14 @@ export default {
     const known = await db.prepare('SELECT pub FROM users WHERE id=?').bind(id).first();
     if (known && known.pub !== b.a.pub) return out({ error: 'unauthorized' }, 401);
     if (!known) await db.prepare('INSERT OR IGNORE INTO users(id,pub) VALUES(?,?)').bind(id, b.a.pub).run();
+
+    if (path === '/ice') {
+      if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return out({ iceServers: [] });
+      const r = await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/' + env.TURN_KEY_ID + '/credentials/generate-ice-servers', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: '{"ttl":86400}',
+      });
+      return r.ok ? out(await r.json()) : out({ iceServers: [] }, 502);
+    }
 
     if (path === '/sub') {
       const s = b.sub;

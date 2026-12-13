@@ -117,6 +117,8 @@
         const key = await shared(ref.current.me.keys.priv, f.pub);
         const d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: p.iv }, key, p.box)));
 
+        if (d.k === 'call') net.current.onCall && net.current.onCall(f, d);
+
         if (d.k === 'hi') {
           change(f.id, { name: String(d.name).slice(0, 30), online: true });
           const chat = dm(f.id);
@@ -180,7 +182,11 @@
     useEffect(() => {
       if (!(me && me.in && me.keys && window.Peer)) return;
       up(s => ({ ...s, friends: s.friends.map(f => ({ ...f, online: false })) }));
-      const peer = new Peer(me.code);
+      const relay = () => D.push.mail && D.push.ice(ref.current)
+        .then(r => D.ice.splice(1, D.ice.length, ...D.config.turn, ...[].concat(r.iceServers || []))).catch(() => {});
+      relay();
+      const pending = {};
+      const peer = new Peer(me.code, { config: { iceServers: D.ice } });
       const conns = (net.current.conns = {});
 
       const wire = c => {
@@ -190,6 +196,7 @@
           conns[c.peer] = c;
           post(f, { k: 'hi', name: ref.current.me.name });
         });
+        c.on('iceStateChanged', st => st === 'failed' && c.close());
         c.on('data', x => receive(c.peer, x));
         c.on('close', () => {
           if (conns[c.peer] === c) {
@@ -204,7 +211,10 @@
         if (peer.disconnected) return peer.reconnect();
         if (peer.open) {
           ref.current.friends.forEach(f => {
-            if (f.pub && !f.blocked && !(conns[f.id] && conns[f.id].open)) wire(peer.connect(f.id, { reliable: true }));
+            if (f.pub && !f.blocked && !(conns[f.id] && conns[f.id].open) && !(Date.now() - pending[f.id] < 20000)) {
+              pending[f.id] = Date.now();
+              wire(peer.connect(f.id, { reliable: true }));
+            }
           });
         }
       };
@@ -218,9 +228,19 @@
         if (e.type !== 'peer-unavailable') setLive(false);
       });
       const t = setInterval(dial, 15000);
+      // Switching between Wi-Fi and mobile data kills old connections: start fresh.
+      const changed = () => {
+        relay();
+        Object.values(conns).forEach(c => c.close());
+        Object.keys(conns).forEach(k => delete conns[k]);
+        Object.keys(pending).forEach(k => delete pending[k]);
+        setTimeout(dial, 1000);
+      };
+      addEventListener('online', changed);
 
       return () => {
         clearInterval(t);
+        removeEventListener('online', changed);
         net.current.dial = null;
         net.current.conns = {};
         peer.destroy();
@@ -242,7 +262,7 @@
       return () => clearTimeout(t);
     }, [me && me.name]);
 
-    return { live, send, ctl, feed: receive };
+    return { live, send, ctl, feed: receive, post, onCall: fn => { net.current.onCall = fn; } };
   }
 
   Object.assign(D, { useDirect, withReact });

@@ -63,7 +63,7 @@
 
   // Only photos and videos go to the store. If storing fails, the data URL itself is kept (old behavior).
   const keep = async (type, body) => {
-    if (!/^(image|video:\d+)$/.test(type) || typeof body !== 'string' || !body.startsWith('data:')) return body;
+    if (!/^(image|video:\d+|voice:\d+)$/.test(type) || typeof body !== 'string' || !body.startsWith('data:')) return body;
     try {
       const blob = await (await fetch(body)).blob();
       const id = Date.now().toString(36) + D.uid() + D.uid();
@@ -317,7 +317,7 @@
   };
 
   Object.assign(D, {
-    Media, MediaUsage, kb,
+    Media, MediaUsage, kb, useSrc, fixLength,
     media: { keep, resolve, drop, wipe, used, isRef },
     squeeze: { image: squeezeImage, video: squeezeVideo, canVideo, CANCEL, VID },
   });
