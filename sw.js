@@ -16,7 +16,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   const db = await open();
   const st = await wait(db.transaction('kv').objectStore('kv').get('k'));
   const f = st && (st.friends || []).find(x => x.id === d.f);
-  let body = 'New message';
+  let body = d.r ? 'New friend request' : 'New message';
   if (f && d.box) {
     try {
       const EC = { name: 'ECDH', namedCurve: 'P-256' };

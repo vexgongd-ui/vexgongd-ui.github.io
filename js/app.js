@@ -252,6 +252,8 @@
           h('div', { className: 'scroll' },
             h('input', { id: 'find', placeholder: tab === 'friends' ? 'Search friends' : 'Search conversations', value: q, onChange: e => setQ(e.target.value) }),
 
+            h(D.Social, { show: side.current === 'friends', db, up, toast }),
+
             side.current === 'friends'
               ? h('div', { key: 'f', className: 'list fromR' },
                   !found.length && h('p', { className: 'center mu' }, q ? 'No friends match your search.' : 'No friends yet. Add one with a code below.'),
@@ -310,7 +312,7 @@
 
                 sec === 'account' && h(React.Fragment, null,
                   h('input', { 'aria-label': 'Display name', value: me.name, onChange: e => mine({ name: e.target.value || ' ' }) }),
-                  h('input', { placeholder: 'Username', value: me.user, onChange: e => mine({ user: e.target.value.replace(/\W/g, '') }) }),
+                  h('input', { placeholder: D.push.mail ? 'Claim a username in Friends' : 'Username', readOnly: D.push.mail, value: me.user, onChange: e => mine({ user: e.target.value.replace(/\W/g, '') }) }),
                   h('p', { className: 'mu' }, 'Your ID: ', me.code || 'creating…')),
 
                 sec === 'privacy' && h(React.Fragment, null,
