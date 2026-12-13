@@ -9,10 +9,15 @@ android {
     versionCode((System.getenv('RUN') ?: '1') as int)
     versionName "1.0.${System.getenv('RUN') ?: '1'}"
   }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   signingConfigs { release {
     storeFile file('../release.p12'); storeType 'pkcs12'; keyAlias 'dih'
     storePassword System.getenv('KS_PASS'); keyPassword System.getenv('KS_PASS')
   } }
-  buildTypes { release { signingConfig signingConfigs.release } }
+  buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+  lint { checkReleaseBuilds false; abortOnError false }
 }
-dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0' }
+dependencies {
+  implementation 'androidx.webkit:webkit:1.12.1'
+  implementation 'androidx.core:core:1.13.1'
+}

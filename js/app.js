@@ -97,6 +97,7 @@
       const p = ref.current.set;
       if (!p.notify || (chat && chat.muted)) return;
       if (!isOpen) toast('New message from ' + f.name);
+      if (window.DIHNative && (!isOpen || document.hidden)) { try { window.DIHNative.notify(f.name, 'New message'); } catch { /* bridge unavailable */ } }
       if (p.vibrate && navigator.vibrate) navigator.vibrate(80);
       if (p.sound) beep();
     };

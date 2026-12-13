@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', '.github/workflows/apk.yml']
+    paths: ['android/**', 'index.html', 'manifest.webmanifest', 'sw.js', 'js/**', 'css/**', 'assets/**', '.github/workflows/apk.yml']
 permissions:
   contents: write
 jobs:
@@ -17,17 +17,20 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - name: Bundle the web app into the APK
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res/drawable
+          cp -r index.html manifest.webmanifest sw.js css js assets android/app/src/main/assets/
+          cp assets/icon-192.png android/app/src/main/res/drawable/icon.png
       - name: Build signed APK
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p android/app/src/main/res/drawable
-          cp assets/icon-192.png android/app/src/main/res/drawable/icon.png
           echo "$KS_B64" | base64 -d > android/release.p12
           gradle -p android assembleRelease
           cp android/app/build/outputs/apk/release/app-release.apk DIH.apk
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$RUN" DIH.apk --target "$GITHUB_SHA" --title "DIH 1.0.$RUN" --notes "Android app for DIH."
+        run: gh release create "v1.0.$RUN" DIH.apk --target "$GITHUB_SHA" --title "DIH 1.0.$RUN" --notes "DIH for Android. A standalone app that runs on its own, not in Chrome."

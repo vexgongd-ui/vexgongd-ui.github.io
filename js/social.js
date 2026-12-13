@@ -13,7 +13,7 @@
     const [reqs, setReqs] = useState([]);
     const me = db.me;
     const on = !!(D.push && D.push.mail && me && me.in && me.keys && me.code);
-    const busy = useRef(false), failed = useRef(''), seen = useRef(new Set());
+    const busy = useRef(false), failed = useRef(''), seen = useRef(new Set()), known = useRef(null);
 
     const addFriend = u => {
       if (!u || !okPub(u.pub)) return;
@@ -36,6 +36,13 @@
         }
         const r = await D.push.call(ref.current, '/reqs', {});
         setReqs(r.incoming || []);
+        const ids = new Set((r.incoming || []).map(u => u.id));
+        if (known.current && window.DIHNative) {
+          (r.incoming || []).filter(u => !known.current.has(u.id)).forEach(u => {
+            try { window.DIHNative.notify('Friend request', '@' + u.name + ' wants to be your friend'); } catch { /* bridge unavailable */ }
+          });
+        }
+        known.current = ids;
         const done = [];
         for (const u of r.updates || []) {
           if (u.st === 'accepted') {
