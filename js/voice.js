@@ -106,18 +106,21 @@
       }));
   }
 
+  const cache = new Map();
   function Voice({ m }) {
     const [src, gone] = useSrc(m.body);
     const a = useRef(), total = +m.type.split(':')[1] || 1;
     const [on, setOn] = useState(false), [pos, setPos] = useState(0), [rate, setRate] = useState(1);
-    const [peaks, setPeaks] = useState(() => Array(32).fill(0.25));
+    const [peaks, setPeaks] = useState(() => cache.get(m.body) || Array(32).fill(0.25));
     useEffect(() => {
-      if (!src) return;
+      if (!src || cache.has(m.body)) return;
       fetch(src).then(r => r.arrayBuffer()).then(b => new OfflineAudioContext(1, 1, 44100).decodeAudioData(b)).then(d => {
         const c = d.getChannelData(0), n = Math.floor(c.length / 32);
         const p = Array.from({ length: 32 }, (_, i) => c.subarray(i * n, (i + 1) * n).reduce((q, y) => q + Math.abs(y), 0) / n);
         const max = Math.max(...p) || 1;
-        setPeaks(p.map(y => y / max));
+        const out = p.map(y => y / max);
+        cache.set(m.body, out);
+        setPeaks(out);
       }).catch(() => {});
     }, [src]);
     if (gone) return h('span', { className: 'mu' }, 'This file is no longer on this device.');
