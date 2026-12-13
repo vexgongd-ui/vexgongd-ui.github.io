@@ -81,5 +81,5 @@
     ? tx('inbox', 'readwrite', st => { const r = st.getAll(); st.clear(); return r; }).then(a => a || []).catch(() => [])
     : Promise.resolve([]));
 
-  D.push = { ok, mail, enable, put, pull, sync, drain };
+  D.push = { call, ok, mail, enable, put, pull, sync, drain };
 })();

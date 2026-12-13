@@ -1,5 +1,5 @@
 /* DIH server (Cloudflare Workers + D1, free tier): a mailbox plus the push sender.
- * It holds end-to-end encrypted packets until the friend's app picks them up (30 days at most) and wakes
+ * It holds end-to-end encrypted packets until the friend's app picks them up (24 hours at most) and wakes
  * the friend's phone with Web Push. It cannot read messages. Every request is signed with the sender's DIH key.
  * Setup: bind a D1 database as DB. Secrets/vars: VAPID_JWK (from gen-keys.mjs), VAPID_SUBJECT (mailto:you@example.com),
  * ALLOW_ORIGIN (optional, your site's origin). Tables are created on first use. */
@@ -43,6 +43,8 @@ let ready;
 const setup = db => ready || (ready = db.batch([
   db.prepare('CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, pub TEXT NOT NULL, sub TEXT)'),
   db.prepare('CREATE TABLE IF NOT EXISTS mail(rcpt TEXT, mid TEXT, part INTEGER, n INTEGER, frm TEXT, t INTEGER, data TEXT, PRIMARY KEY(rcpt, mid, part))'),
+  db.prepare('CREATE TABLE IF NOT EXISTS names(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE)'),
+  db.prepare('CREATE TABLE IF NOT EXISTS reqs(frm TEXT, rcpt TEXT, ok INTEGER, PRIMARY KEY(frm, rcpt))'),
 ]));
 
 const verify = async (a, route) => {
@@ -68,6 +70,10 @@ const wake = async (db, env, jwk, vk, to, sub, data) => {
 };
 
 export default {
+  async scheduled(event, env) {
+    await setup(env.DB);
+    await env.DB.prepare('DELETE FROM mail WHERE t<?').bind(Date.now() - 864e5).run();
+  },
   async fetch(req, env, ctx) {
     const cors = { 'Access-Control-Allow-Origin': env.ALLOW_ORIGIN || '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST' };
     const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -76,7 +82,7 @@ export default {
     const vk = b64u(cat(new Uint8Array([4]), unb(jwk.x), unb(jwk.y)));
     const path = new URL(req.url).pathname;
     if (path === '/key') return out({ key: vk });
-    if (req.method !== 'POST' || !['/put', '/get', '/ack', '/sub'].includes(path)) return out({ error: 'not found' }, 404);
+    if (req.method !== 'POST' || !['/put', '/get', '/ack', '/sub', '/name', '/request', '/requests', '/answer'].includes(path)) return out({ error: 'not found' }, 404);
 
     let b;
     try { b = await req.json(); } catch { return out({ error: 'bad request' }, 400); }
@@ -87,6 +93,37 @@ export default {
     const known = await db.prepare('SELECT pub FROM users WHERE id=?').bind(id).first();
     if (known && known.pub !== b.a.pub) return out({ error: 'unauthorized' }, 401);
     if (!known) await db.prepare('INSERT OR IGNORE INTO users(id,pub) VALUES(?,?)').bind(id, b.a.pub).run();
+
+    if (path === '/name') {
+      const name = String(b.name || '').toLowerCase();
+      if (!/^[a-z0-9_]{3,20}$/.test(name)) return out({ error: 'bad name' }, 400);
+      try { await db.prepare('INSERT INTO names VALUES(?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name').bind(id, name).run(); }
+      catch { return out({ error: 'taken' }, 409); }
+      return out({ name });
+    }
+
+    if (path === '/request') {
+      if (!(await db.prepare('SELECT 1 FROM names WHERE id=?').bind(id).first())) return out({ error: 'claim a name first' }, 403);
+      const to = await db.prepare('SELECT u.id, u.sub FROM names n JOIN users u ON u.id=n.id WHERE n.name=?').bind(String(b.name || '').toLowerCase()).first();
+      if (!to || to.id === id) return out({ error: 'no such user' }, 404);
+      const n = await db.prepare('SELECT COUNT(*) c FROM reqs WHERE rcpt=? AND ok=0').bind(to.id).first();
+      if (n.c >= 100) return out({ error: 'too many requests' }, 429);
+      const r = await db.prepare('INSERT OR IGNORE INTO reqs VALUES(?,?,0)').bind(id, to.id).run();
+      if (r.meta.changes && to.sub) ctx.waitUntil(wake(db, env, jwk, vk, to.id, JSON.parse(to.sub), { r: 1 }));
+      return out({ ok: true });
+    }
+
+    if (path === '/requests') {
+      const list = async (mine, other, ok) => (await db.prepare(`SELECT u.id, u.pub, n.name FROM reqs r JOIN users u ON u.id=r.${other} JOIN names n ON n.id=u.id WHERE r.${mine}=? AND r.ok=?`).bind(id, ok).all()).results;
+      return out({ incoming: await list('rcpt', 'frm', 0), accepted: await list('frm', 'rcpt', 1) });
+    }
+
+    if (path === '/answer') {
+      const other = String(b.other || '');
+      if (b.ok) await db.prepare('UPDATE reqs SET ok=1 WHERE frm=? AND rcpt=?').bind(other, id).run();
+      else await db.prepare('DELETE FROM reqs WHERE (frm=? AND rcpt=?) OR (frm=? AND rcpt=?)').bind(other, id, id, other).run();
+      return out({ ok: true });
+    }
 
     if (path === '/sub') {
       const s = b.sub;
@@ -104,7 +141,7 @@ export default {
       if (n.c >= 500) return out({ error: 'mailbox full' }, 429);
       const parts = data.match(/[\s\S]{1,900000}/g), t = Date.now();
       await db.batch([
-        db.prepare('DELETE FROM mail WHERE t<?').bind(t - 30 * 864e5),
+        db.prepare('DELETE FROM mail WHERE t<?').bind(t - 864e5),
         ...parts.map((c, i) => db.prepare('INSERT OR REPLACE INTO mail VALUES(?,?,?,?,?,?,?)').bind(to, mid, i, parts.length, id, t, c)),
       ]);
       const u = await db.prepare('SELECT sub FROM users WHERE id=?').bind(to).first();
@@ -113,7 +150,7 @@ export default {
     }
 
     if (path === '/get') {
-      const ids = (await db.prepare('SELECT mid, MIN(t) t FROM mail WHERE rcpt=? GROUP BY mid ORDER BY t LIMIT 6').bind(id).all()).results.map(r => r.mid);
+      const ids = (await db.prepare('SELECT mid, MIN(t) t FROM mail WHERE rcpt=? AND t>? GROUP BY mid ORDER BY t LIMIT 6').bind(id, Date.now() - 864e5).all()).results.map(r => r.mid);
       const more = ids.length > 5;
       const items = [];
       for (const mid of ids.slice(0, 5)) {
